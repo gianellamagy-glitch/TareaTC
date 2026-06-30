@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Codigo fuente - Multicolores S.A.C. (Capa clasica QAOA)</title>
+<style>
+  body { font-family: Arial, Helvetica, sans-serif; margin: 0; padding: 0 0 60px; background:#f5f5f3; color:#222; }
+  header { background:#1d3557; color:#fff; padding: 24px 32px; }
+  header h1 { margin:0 0 6px; font-size: 22px; }
+  header p { margin:0; font-size:14px; color:#cdd6e3; }
+  nav { background:#fff; border-bottom:1px solid #ddd; padding:10px 32px; position:sticky; top:0; font-size:13px; }
+  nav a { color:#1d3557; text-decoration:none; margin-right:4px; }
+  nav a:hover { text-decoration:underline; }
+  main { max-width: 980px; margin: 24px auto; padding: 0 20px; }
+  section { background:#fff; border:1px solid #ddd; border-radius:6px; margin-bottom:24px; overflow:hidden; }
+  section h2 { background:#e9eef5; margin:0; padding:10px 16px; font-size:16px; border-bottom:1px solid #ddd; }
+  .path { margin:0; padding:6px 16px; font-size:12px; color:#666; background:#fafafa; border-bottom:1px solid #eee; }
+  pre { margin:0; padding:16px; overflow-x:auto; }
+  code { font-family: "Consolas","Monaco",monospace; font-size:13px; line-height:1.5; white-space:pre; }
+  .summary { max-width:980px; margin:20px auto 0; padding:0 20px; }
+  table { border-collapse: collapse; width:100%; background:#fff; }
+  td, th { border:1px solid #ddd; padding:8px 10px; font-size:13px; text-align:left; }
+  th { background:#e9eef5; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Multicolores S.A.C. &mdash; Capa clasica de optimizacion de formulas (pre-QAOA)</h1>
+  <p>Codigo fuente Java (Swing) &mdash; Generacion, filtrado y exportacion QUBO para plataforma QCaaS</p>
+</header>
+<nav><a href="#f0">Main.java</a> | <a href="#f1">Pigmento.java</a> | <a href="#f2">Combinacion.java</a> | <a href="#f3">GeneradorCombinaciones.java</a> | <a href="#f4">FiltroCombinaciones.java</a> | <a href="#f5">ExportadorQUBO.java</a> | <a href="#f6">MainFrame.java</a></nav>
+
+<div class="summary">
+<table>
+<tr><th>Lenguaje</th><td>Java (Swing, Ant/NetBeans)</td></tr>
+<tr><th>Numero de archivos fuente .java</th><td>7</td></tr>
+<tr><th>Clase principal</th><td>multicolores.Main</td></tr>
+<tr><th>Proposito</th><td>Administrar pigmentos, generar y filtrar combinaciones, y exportar el problema QUBO para QAOA</td></tr>
+</table>
+</div>
+
+<main>
+
+<section id="f0">
+  <h2>Main.java</h2>
+  <p class="path">src/multicolores/Main.java</p>
+  <pre><code>package multicolores;
+
+import multicolores.gui.MainFrame;
+
+import javax.swing.*;
+
+/**
+ * Punto de entrada de la capa de computacion clasica de la solucion
+ * de optimizacion de formulas de pintura para Multicolores S.A.C.
+ */
+public class Main {
+    public static void main(String[] args) {
+        try {
+            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+        } catch (Exception ignored) {
+        }
+        SwingUtilities.invokeLater(() -&gt; new MainFrame().setVisible(true));
+    }
+}
+</code></pre>
+</section>
+
+<section id="f1">
+  <h2>Pigmento.java</h2>
+  <p class="path">src/multicolores/model/Pigmento.java</p>
+  <pre><code>package multicolores.model;
+
+/**
+ * Representa un pigmento disponible en el catalogo de Multicolores S.A.C.
+ */
+public class Pigmento {
+
+    private String id;
+    private String nombre;
+    private double costoPorGramo;
+    private int r;
+    private int g;
+    private int b;
+    private boolean disponible;
+
+    public Pigmento(String id, String nombre, double costoPorGramo, int r, int g, int b, boolean disponible) {
+        this.id = id;
+        this.nombre = nombre;
+        this.costoPorGramo = costoPorGramo;
+        this.r = r;
+        this.g = g;
+        this.b = b;
+        this.disponible = disponible;
+    }
+
+    public String getId() { return id; }
+    public void setId(String id) { this.id = id; }
+
+    public String getNombre() { return nombre; }
+    public void setNombre(String nombre) { this.nombre = nombre; }
+
+    public double getCostoPorGramo() { return costoPorGramo; }
+    public void setCostoPorGramo(double costoPorGramo) { this.costoPorGramo = costoPorGramo; }
+
+    public int getR() { return r; }
+    public void setR(int r) { this.r = r; }
+
+    public int getG() { return g; }
+    public void setG(int g) { this.g = g; }
+
+    public int getB() { return b; }
+    public void setB(int b) { this.b = b; }
+
+    public boolean isDisponible() { return disponible; }
+    public void setDisponible(boolean disponible) { this.disponible = disponible; }
+
+    @Override
+    public String toString() {
+        return nombre + &quot; (&quot; + id + &quot;)&quot;;
+    }
+}
+</code></pre>
+</section>
+
+<section id="f2">
+  <h2>Combinacion.java</h2>
+  <p class="path">src/multicolores/model/Combinacion.java</p>
+  <pre><code>package multicolores.model;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Representa una combinacion candidata de pigmentos con sus proporciones,
+ * el color resultante estimado, el costo total y la distancia respecto
+ * al color objetivo solicitado por el usuario.
+ */
+public class Combinacion {
+
+    private String id;
+    private List&lt;Pigmento&gt; pigmentos = new ArrayList&lt;&gt;();
+    private List&lt;Double&gt; proporciones = new ArrayList&lt;&gt;(); // valores entre 0 y 1, suman 1.0
+    private int rResultante;
+    private int gResultante;
+    private int bResultante;
+    private double costoTotal;
+    private double distanciaColor;
+    private double score; // menor es mejor
+
+    public String getId() { return id; }
+    public void setId(String id) { this.id = id; }
+
+    public List&lt;Pigmento&gt; getPigmentos() { return pigmentos; }
+    public List&lt;Double&gt; getProporciones() { return proporciones; }
+
+    public int getrResultante() { return rResultante; }
+    public void setrResultante(int rResultante) { this.rResultante = rResultante; }
+
+    public int getgResultante() { return gResultante; }
+    public void setgResultante(int gResultante) { this.gResultante = gResultante; }
+
+    public int getbResultante() { return bResultante; }
+    public void setbResultante(int bResultante) { this.bResultante = bResultante; }
+
+    public double getCostoTotal() { return costoTotal; }
+    public void setCostoTotal(double costoTotal) { this.costoTotal = costoTotal; }
+
+    public double getDistanciaColor() { return distanciaColor; }
+    public void setDistanciaColor(double distanciaColor) { this.distanciaColor = distanciaColor; }
+
+    public double getScore() { return score; }
+    public void setScore(double score) { this.score = score; }
+
+    public String descripcionFormula() {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i &lt; pigmentos.size(); i++) {
+            if (i &gt; 0) sb.append(&quot; + &quot;);
+            sb.append(String.format(&quot;%.0f%% %s&quot;, proporciones.get(i) * 100, pigmentos.get(i).getNombre()));
+        }
+        return sb.toString();
+    }
+}
+</code></pre>
+</section>
+
+<section id="f3">
+  <h2>GeneradorCombinaciones.java</h2>
+  <p class="path">src/multicolores/service/GeneradorCombinaciones.java</p>
+  <pre><code>package multicolores.service;
+
+import multicolores.model.Combinacion;
+import multicolores.model.Pigmento;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Genera combinaciones de pigmentos variando el subconjunto de pigmentos
+ * utilizados y sus proporciones, segun los parametros definidos por el
+ * usuario (numero de pigmentos por mezcla y paso de proporcion).
+ *
+ * Este componente forma parte de la capa CLASICA de la arquitectura
+ * hibrida: produce el universo de combinaciones candidatas que luego
+ * sera reducido por el modulo de filtrado antes de construir el QUBO
+ * que se enviara a la plataforma QCaaS.
+ */
+public class GeneradorCombinaciones {
+
+    /**
+     * Genera todas las combinaciones posibles de &quot;tamanioMezcla&quot; pigmentos
+     * (sin repetir pigmento dentro de la misma mezcla) variando sus
+     * proporciones en pasos de &quot;pasoProporcion&quot; (por ejemplo 0.10 = 10%).
+     */
+    public List&lt;Combinacion&gt; generar(List&lt;Pigmento&gt; disponibles, int tamanioMezcla, double pasoProporcion) {
+        List&lt;Combinacion&gt; resultado = new ArrayList&lt;&gt;();
+        List&lt;Pigmento&gt; activos = new ArrayList&lt;&gt;();
+        for (Pigmento p : disponibles) {
+            if (p.isDisponible()) activos.add(p);
+        }
+
+        List&lt;List&lt;Pigmento&gt;&gt; subconjuntos = new ArrayList&lt;&gt;();
+        combinarPigmentos(activos, tamanioMezcla, 0, new ArrayList&lt;&gt;(), subconjuntos);
+
+        int contador = 1;
+        for (List&lt;Pigmento&gt; subset : subconjuntos) {
+            List&lt;List&lt;Double&gt;&gt; proporcionesPosibles = generarProporciones(subset.size(), pasoProporcion);
+            for (List&lt;Double&gt; proporciones : proporcionesPosibles) {
+                Combinacion c = construirCombinacion(subset, proporciones);
+                c.setId(&quot;MEZ-&quot; + String.format(&quot;%04d&quot;, contador++));
+                resultado.add(c);
+            }
+        }
+        return resultado;
+    }
+
+    /** Genera subconjuntos de tamano fijo sin repetir pigmento (combinatoria simple). */
+    private void combinarPigmentos(List&lt;Pigmento&gt; activos, int tamanio, int desde,
+                                    List&lt;Pigmento&gt; actual, List&lt;List&lt;Pigmento&gt;&gt; salida) {
+        if (actual.size() == tamanio) {
+            salida.add(new ArrayList&lt;&gt;(actual));
+            return;
+        }
+        for (int i = desde; i &lt; activos.size(); i++) {
+            actual.add(activos.get(i));
+            combinarPigmentos(activos, tamanio, i + 1, actual, salida);
+            actual.remove(actual.size() - 1);
+        }
+    }
+
+    /**
+     * Genera todas las combinaciones de proporciones (en pasos discretos)
+     * que suman 1.0 para &quot;n&quot; pigmentos.
+     */
+    private List&lt;List&lt;Double&gt;&gt; generarProporciones(int n, double paso) {
+        List&lt;List&lt;Double&gt;&gt; salida = new ArrayList&lt;&gt;();
+        int pasos = (int) Math.round(1.0 / paso);
+        generarProporcionesRec(n, pasos, pasos, new ArrayList&lt;&gt;(), salida, paso);
+        return salida;
+    }
+
+    private void generarProporcionesRec(int n, int restante, int pasosTotales,
+                                         List&lt;Integer&gt; actual, List&lt;List&lt;Double&gt;&gt; salida, double paso) {
+        if (actual.size() == n - 1) {
+            actual.add(restante);
+            List&lt;Double&gt; proporciones = new ArrayList&lt;&gt;();
+            for (int valor : actual) {
+                proporciones.add(valor * paso);
+            }
+            salida.add(proporciones);
+            actual.remove(actual.size() - 1);
+            return;
+        }
+        for (int v = 0; v &lt;= restante; v++) {
+            actual.add(v);
+            generarProporcionesRec(n, restante - v, pasosTotales, actual, salida, paso);
+            actual.remove(actual.size() - 1);
+        }
+    }
+
+    private Combinacion construirCombinacion(List&lt;Pigmento&gt; pigmentos, List&lt;Double&gt; proporciones) {
+        Combinacion c = new Combinacion();
+        c.getPigmentos().addAll(pigmentos);
+        c.getProporciones().addAll(proporciones);
+
+        double r = 0, g = 0, b = 0, costo = 0;
+        for (int i = 0; i &lt; pigmentos.size(); i++) {
+            Pigmento p = pigmentos.get(i);
+            double prop = proporciones.get(i);
+            r += p.getR() * prop;
+            g += p.getG() * prop;
+            b += p.getB() * prop;
+            // costo estimado para una base de 100 gramos de mezcla
+            costo += p.getCostoPorGramo() * prop * 100;
+        }
+        c.setrResultante((int) Math.round(r));
+        c.setgResultante((int) Math.round(g));
+        c.setbResultante((int) Math.round(b));
+        c.setCostoTotal(costo);
+        return c;
+    }
+}
+</code></pre>
+</section>
+
+<section id="f4">
+  <h2>FiltroCombinaciones.java</h2>
+  <p class="path">src/multicolores/service/FiltroCombinaciones.java</p>
+  <pre><code>package multicolores.service;
+
+import multicolores.model.Combinacion;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+
+/**
+ * Aplica criterios de filtrado clasico sobre el universo de combinaciones
+ * generadas, antes de delegar la busqueda final del optimo al modulo
+ * cuantico (QAOA). Esto reduce drasticamente el numero de variables
+ * binarias que finalmente se codifican en el QUBO.
+ */
+public class FiltroCombinaciones {
+
+    /**
+     * Filtra por costo maximo y distancia de color maxima (tolerancia),
+     * calcula un score compuesto (menor es mejor) y devuelve la lista
+     * ordenada, limitada a &quot;maxResultados&quot; combinaciones (top-N) que
+     * seran las candidatas finales enviadas a QCaaS.
+     */
+    public List&lt;Combinacion&gt; filtrarYPuntuar(List&lt;Combinacion&gt; combinaciones,
+                                              int rObjetivo, int gObjetivo, int bObjetivo,
+                                              double costoMaximo, double distanciaMaxima,
+                                              double pesoColor, double pesoCosto,
+                                              int maxResultados) {
+
+        List&lt;Combinacion&gt; filtradas = new ArrayList&lt;&gt;();
+
+        double costoRef = Math.max(costoMaximo, 0.0001);
+
+        for (Combinacion c : combinaciones) {
+            double dr = c.getrResultante() - rObjetivo;
+            double dg = c.getgResultante() - gObjetivo;
+            double db = c.getbResultante() - bObjetivo;
+            double distancia = Math.sqrt(dr * dr + dg * dg + db * db);
+            c.setDistanciaColor(distancia);
+
+            if (c.getCostoTotal() &gt; costoMaximo) continue;
+            if (distancia &gt; distanciaMaxima) continue;
+
+            double distanciaNorm = distancia / 441.67; // distancia maxima posible en RGB (255,255,255)
+            double costoNorm = c.getCostoTotal() / costoRef;
+            double score = pesoColor * distanciaNorm + pesoCosto * costoNorm;
+            c.setScore(score);
+
+            filtradas.add(c);
+        }
+
+        filtradas.sort(Comparator.comparingDouble(Combinacion::getScore));
+
+        if (filtradas.size() &gt; maxResultados) {
+            return new ArrayList&lt;&gt;(filtradas.subList(0, maxResultados));
+        }
+        return filtradas;
+    }
+}
+</code></pre>
+</section>
+
+<section id="f5">
+  <h2>ExportadorQUBO.java</h2>
+  <p class="path">src/multicolores/service/ExportadorQUBO.java</p>
+  <pre><code>package multicolores.service;
+
+import multicolores.model.Combinacion;
+import multicolores.model.Pigmento;
+
+import java.io.FileWriter;
+import java.io.IOException;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Construye y exporta, en formato JSON, el problema de optimizacion que
+ * sera enviado a la plataforma de Computacion Cuantica como Servicio
+ * (QCaaS) para su resolucion mediante QAOA.
+ *
+ * Cada combinacion filtrada se representa como una variable binaria
+ * x_i (1 = se elige esa formula, 0 = no se elige). Se construye una
+ * matriz QUBO Q donde:
+ *  - Los terminos lineales (diagonal) penalizan el costo y la distancia
+ *    de color de cada combinacion (mientras mas alto, menos conveniente).
+ *  - Los terminos cuadraticos penalizan la seleccion simultanea de mas
+ *    de una formula (restriccion &quot;elegir exactamente una solucion&quot;),
+ *    tal como exige la formulacion QUBO estandar.
+ *
+ * Este modulo NO ejecuta computacion cuantica: solo prepara y serializa
+ * los datos. La resolucion del QUBO ocurre en la capa cuantica (QCaaS).
+ */
+public class ExportadorQUBO {
+
+    private static final double PENALIZACION_RESTRICCION = 5.0; // lambda
+
+    public void exportar(List&lt;Combinacion&gt; candidatas, String rutaArchivo,
+                          int rObjetivo, int gObjetivo, int bObjetivo) throws IOException {
+
+        int n = candidatas.size();
+        double[] hLineal = new double[n];
+        for (int i = 0; i &lt; n; i++) {
+            // termino lineal: score normalizado menos la penalizacion de la restriccion
+            // de &quot;elegir exactamente una formula&quot; (ver formulacion QUBO estandar: -lambda + 2*lambda*x_i ... )
+            hLineal[i] = candidatas.get(i).getScore() - PENALIZACION_RESTRICCION;
+        }
+
+        StringBuilder json = new StringBuilder();
+        json.append(&quot;{\n&quot;);
+        json.append(&quot;  \&quot;empresa\&quot;: \&quot;Multicolores S.A.C.\&quot;,\n&quot;);
+        json.append(&quot;  \&quot;algoritmo_objetivo\&quot;: \&quot;QAOA\&quot;,\n&quot;);
+        json.append(&quot;  \&quot;color_objetivo\&quot;: { \&quot;r\&quot;: &quot;).append(rObjetivo)
+                .append(&quot;, \&quot;g\&quot;: &quot;).append(gObjetivo)
+                .append(&quot;, \&quot;b\&quot;: &quot;).append(bObjetivo).append(&quot; },\n&quot;);
+        json.append(&quot;  \&quot;numero_variables\&quot;: &quot;).append(n).append(&quot;,\n&quot;);
+        json.append(&quot;  \&quot;lambda_restriccion\&quot;: &quot;).append(PENALIZACION_RESTRICCION).append(&quot;,\n&quot;);
+
+        // ---- Lista de combinaciones candidatas (metadatos legibles) ----
+        json.append(&quot;  \&quot;combinaciones\&quot;: [\n&quot;);
+        for (int i = 0; i &lt; n; i++) {
+            Combinacion c = candidatas.get(i);
+            json.append(&quot;    {\n&quot;);
+            json.append(&quot;      \&quot;variable\&quot;: \&quot;x&quot;).append(i).append(&quot;\&quot;,\n&quot;);
+            json.append(&quot;      \&quot;id\&quot;: \&quot;&quot;).append(c.getId()).append(&quot;\&quot;,\n&quot;);
+            json.append(&quot;      \&quot;formula\&quot;: \&quot;&quot;).append(escapar(c.descripcionFormula())).append(&quot;\&quot;,\n&quot;);
+            json.append(&quot;      \&quot;pigmentos\&quot;: [&quot;);
+            for (int k = 0; k &lt; c.getPigmentos().size(); k++) {
+                Pigmento p = c.getPigmentos().get(k);
+                if (k &gt; 0) json.append(&quot;, &quot;);
+                json.append(&quot;{\&quot;id\&quot;: \&quot;&quot;).append(p.getId())
+                        .append(&quot;\&quot;, \&quot;proporcion\&quot;: &quot;)
+                        .append(String.format(Locale.US, &quot;%.2f&quot;, c.getProporciones().get(k)))
+                        .append(&quot;}&quot;);
+            }
+            json.append(&quot;],\n&quot;);
+            json.append(&quot;      \&quot;color_resultante\&quot;: { \&quot;r\&quot;: &quot;).append(c.getrResultante())
+                    .append(&quot;, \&quot;g\&quot;: &quot;).append(c.getgResultante())
+                    .append(&quot;, \&quot;b\&quot;: &quot;).append(c.getbResultante()).append(&quot; },\n&quot;);
+            json.append(&quot;      \&quot;costo_total\&quot;: &quot;).append(String.format(Locale.US, &quot;%.2f&quot;, c.getCostoTotal())).append(&quot;,\n&quot;);
+            json.append(&quot;      \&quot;distancia_color\&quot;: &quot;).append(String.format(Locale.US, &quot;%.2f&quot;, c.getDistanciaColor())).append(&quot;,\n&quot;);
+            json.append(&quot;      \&quot;score_clasico\&quot;: &quot;).append(String.format(Locale.US, &quot;%.4f&quot;, c.getScore())).append(&quot;\n&quot;);
+            json.append(&quot;    }&quot;).append(i &lt; n - 1 ? &quot;,&quot; : &quot;&quot;).append(&quot;\n&quot;);
+        }
+        json.append(&quot;  ],\n&quot;);
+
+        // ---- Terminos lineales del QUBO (diagonal de Q) ----
+        json.append(&quot;  \&quot;qubo_terminos_lineales\&quot;: [\n&quot;);
+        for (int i = 0; i &lt; n; i++) {
+            json.append(&quot;    { \&quot;variable\&quot;: \&quot;x&quot;).append(i).append(&quot;\&quot;, \&quot;h\&quot;: &quot;)
+                    .append(String.format(Locale.US, &quot;%.4f&quot;, hLineal[i])).append(&quot; }&quot;)
+                    .append(i &lt; n - 1 ? &quot;,&quot; : &quot;&quot;).append(&quot;\n&quot;);
+        }
+        json.append(&quot;  ],\n&quot;);
+
+        // ---- Terminos cuadraticos del QUBO (penalizan elegir mas de una formula) ----
+        json.append(&quot;  \&quot;qubo_terminos_cuadraticos\&quot;: [\n&quot;);
+        boolean primero = true;
+        for (int i = 0; i &lt; n; i++) {
+            for (int j = i + 1; j &lt; n; j++) {
+                if (!primero) json.append(&quot;,\n&quot;);
+                json.append(&quot;    { \&quot;par\&quot;: [\&quot;x&quot;).append(i).append(&quot;\&quot;, \&quot;x&quot;).append(j).append(&quot;\&quot;], \&quot;J\&quot;: &quot;)
+                        .append(String.format(Locale.US, &quot;%.4f&quot;, 2 * PENALIZACION_RESTRICCION)).append(&quot; }&quot;);
+                primero = false;
+            }
+        }
+        json.append(&quot;\n  ]\n&quot;);
+        json.append(&quot;}\n&quot;);
+
+        try (FileWriter writer = new FileWriter(rutaArchivo)) {
+            writer.write(json.toString());
+        }
+    }
+
+    private String escapar(String texto) {
+        return texto.replace(&quot;\&quot;&quot;, &quot;\\\&quot;&quot;);
+    }
+}
+</code></pre>
+</section>
+
+<section id="f6">
+  <h2>MainFrame.java</h2>
+  <p class="path">src/multicolores/gui/MainFrame.java</p>
+  <pre><code>package multicolores.gui;
+
+import multicolores.model.Combinacion;
+import multicolores.model.Pigmento;
+import multicolores.service.ExportadorQUBO;
+import multicolores.service.FiltroCombinaciones;
+import multicolores.service.GeneradorCombinaciones;
+
+import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
+import java.awt.*;
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Capa de presentacion (computacion clasica) de la solucion de
+ * optimizacion de formulas de pintura para Multicolores S.A.C.
+ *
+ * Permite administrar el catalogo de pigmentos, generar y filtrar
+ * combinaciones, y exportar el problema QUBO resultante para que sea
+ * resuelto por la plataforma de Computacion Cuantica como Servicio
+ * (QCaaS) mediante el algoritmo QAOA.
+ */
+public class MainFrame extends JFrame {
+
+    private final List&lt;Pigmento&gt; pigmentos = new ArrayList&lt;&gt;();
+    private List&lt;Combinacion&gt; combinacionesGeneradas = new ArrayList&lt;&gt;();
+    private List&lt;Combinacion&gt; combinacionesFiltradas = new ArrayList&lt;&gt;();
+
+    // --- Tabla de pigmentos ---
+    private DefaultTableModel modeloPigmentos;
+    private JTable tablaPigmentos;
+
+    // --- Parametros de generacion ---
+    private JSpinner spTamanioMezcla;
+    private JSpinner spPasoProporcion;
+    private JSpinner spRObjetivo, spGObjetivo, spBObjetivo;
+    private JSpinner spCostoMaximo;
+    private JSpinner spDistanciaMaxima;
+    private JSpinner spMaxResultados;
+    private JLabel lblTotalGeneradas;
+
+    // --- Tabla de resultados ---
+    private DefaultTableModel modeloResultados;
+    private JTable tablaResultados;
+
+    // --- Exportacion ---
+    private JTextArea txtPreview;
+
+    public MainFrame() {
+        setTitle(&quot;Multicolores S.A.C. - Capa clasica de optimizacion de formulas (pre-QAOA)&quot;);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setSize(1000, 700);
+        setLocationRelativeTo(null);
+
+        JTabbedPane tabs = new JTabbedPane();
+        tabs.addTab(&quot;1. Gestion de pigmentos&quot;, construirPanelPigmentos());
+        tabs.addTab(&quot;2. Generacion y filtrado&quot;, construirPanelGeneracion());
+        tabs.addTab(&quot;3. Exportacion a QCaaS&quot;, construirPanelExportacion());
+
+        getContentPane().add(tabs);
+        cargarPigmentosDemo();
+    }
+
+    // =========================================================
+    // TAB 1: GESTION DE PIGMENTOS
+    // =========================================================
+    private JPanel construirPanelPigmentos() {
+        JPanel panel = new JPanel(new BorderLayout(8, 8));
+        panel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+
+        modeloPigmentos = new DefaultTableModel(
+                new Object[]{&quot;ID&quot;, &quot;Nombre&quot;, &quot;Costo/g (S/)&quot;, &quot;R&quot;, &quot;G&quot;, &quot;B&quot;, &quot;Disponible&quot;}, 0) {
+            @Override
+            public Class&lt;?&gt; getColumnClass(int col) {
+                if (col == 6) return Boolean.class;
+                if (col == 2) return Double.class;
+                if (col == 3 || col == 4 || col == 5) return Integer.class;
+                return String.class;
+            }
+
+            @Override
+            public boolean isCellEditable(int row, int col) {
+                return true;
+            }
+        };
+        tablaPigmentos = new JTable(modeloPigmentos);
+        panel.add(new JScrollPane(tablaPigmentos), BorderLayout.CENTER);
+
+        JPanel botones = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        JButton btnAgregar = new JButton(&quot;Agregar pigmento&quot;);
+        JButton btnEliminar = new JButton(&quot;Eliminar seleccionado&quot;);
+        JButton btnAplicar = new JButton(&quot;Aplicar cambios a la lista&quot;);
+
+        btnAgregar.addActionListener(e -&gt; modeloPigmentos.addRow(
+                new Object[]{&quot;PIG-&quot; + (modeloPigmentos.getRowCount() + 1), &quot;Nuevo pigmento&quot;, 1.0, 200, 200, 200, true}));
+
+        btnEliminar.addActionListener(e -&gt; {
+            int fila = tablaPigmentos.getSelectedRow();
+            if (fila &gt;= 0) modeloPigmentos.removeRow(fila);
+        });
+
+        btnAplicar.addActionListener(e -&gt; {
+            sincronizarPigmentosDesdeTabla();
+            JOptionPane.showMessageDialog(this, pigmentos.size() + &quot; pigmentos cargados correctamente.&quot;);
+        });
+
+        botones.add(btnAgregar);
+        botones.add(btnEliminar);
+        botones.add(btnAplicar);
+        panel.add(botones, BorderLayout.SOUTH);
+
+        return panel;
+    }
+
+    private void cargarPigmentosDemo() {
+        Object[][] datos = {
+                {&quot;PIG-01&quot;, &quot;Blanco titanio&quot;, 0.80, 255, 255, 255, true},
+                {&quot;PIG-02&quot;, &quot;Negro carbon&quot;, 0.60, 10, 10, 10, true},
+                {&quot;PIG-03&quot;, &quot;Azul ftalo&quot;, 1.50, 20, 60, 180, true},
+                {&quot;PIG-04&quot;, &quot;Rojo oxido&quot;, 1.10, 170, 40, 30, true},
+                {&quot;PIG-05&quot;, &quot;Amarillo cadmio&quot;, 1.80, 230, 200, 30, true},
+                {&quot;PIG-06&quot;, &quot;Verde oxido cromo&quot;, 1.30, 40, 120, 60, true},
+        };
+        for (Object[] fila : datos) {
+            modeloPigmentos.addRow(fila);
+        }
+        sincronizarPigmentosDesdeTabla();
+    }
+
+    private void sincronizarPigmentosDesdeTabla() {
+        pigmentos.clear();
+        for (int i = 0; i &lt; modeloPigmentos.getRowCount(); i++) {
+            String id = String.valueOf(modeloPigmentos.getValueAt(i, 0));
+            String nombre = String.valueOf(modeloPigmentos.getValueAt(i, 1));
+            double costo = ((Number) modeloPigmentos.getValueAt(i, 2)).doubleValue();
+            int r = ((Number) modeloPigmentos.getValueAt(i, 3)).intValue();
+            int g = ((Number) modeloPigmentos.getValueAt(i, 4)).intValue();
+            int b = ((Number) modeloPigmentos.getValueAt(i, 5)).intValue();
+            boolean disponible = (Boolean) modeloPigmentos.getValueAt(i, 6);
+            pigmentos.add(new Pigmento(id, nombre, costo, r, g, b, disponible));
+        }
+    }
+
+    // =========================================================
+    // TAB 2: GENERACION Y FILTRADO DE COMBINACIONES
+    // =========================================================
+    private JPanel construirPanelGeneracion() {
+        JPanel panel = new JPanel(new BorderLayout(8, 8));
+        panel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+
+        JPanel parametros = new JPanel(new GridBagLayout());
+        parametros.setBorder(BorderFactory.createTitledBorder(&quot;Parametros de generacion y filtrado&quot;));
+        GridBagConstraints gc = new GridBagConstraints();
+        gc.insets = new Insets(4, 6, 4, 6);
+        gc.anchor = GridBagConstraints.WEST;
+
+        spTamanioMezcla = new JSpinner(new SpinnerNumberModel(2, 2, 4, 1));
+        spPasoProporcion = new JSpinner(new SpinnerNumberModel(0.25, 0.05, 0.5, 0.05));
+        spRObjetivo = new JSpinner(new SpinnerNumberModel(120, 0, 255, 1));
+        spGObjetivo = new JSpinner(new SpinnerNumberModel(80, 0, 255, 1));
+        spBObjetivo = new JSpinner(new SpinnerNumberModel(60, 0, 255, 1));
+        spCostoMaximo = new JSpinner(new SpinnerNumberModel(150.0, 1.0, 100000.0, 5.0));
+        spDistanciaMaxima = new JSpinner(new SpinnerNumberModel(80.0, 1.0, 442.0, 5.0));
+        spMaxResultados = new JSpinner(new SpinnerNumberModel(15, 1, 200, 1));
+
+        int fila = 0;
+        agregarCampo(parametros, gc, fila++, &quot;Pigmentos por mezcla:&quot;, spTamanioMezcla);
+        agregarCampo(parametros, gc, fila++, &quot;Paso de proporcion (0.05 - 0.5):&quot;, spPasoProporcion);
+        agregarCampo(parametros, gc, fila++, &quot;Color objetivo R:&quot;, spRObjetivo);
+        agregarCampo(parametros, gc, fila++, &quot;Color objetivo G:&quot;, spGObjetivo);
+        agregarCampo(parametros, gc, fila++, &quot;Color objetivo B:&quot;, spBObjetivo);
+        agregarCampo(parametros, gc, fila++, &quot;Costo maximo (S/ por 100 g):&quot;, spCostoMaximo);
+        agregarCampo(parametros, gc, fila++, &quot;Distancia de color maxima:&quot;, spDistanciaMaxima);
+        agregarCampo(parametros, gc, fila++, &quot;Maximo de candidatas a conservar:&quot;, spMaxResultados);
+
+        JButton btnGenerar = new JButton(&quot;Generar y filtrar combinaciones&quot;);
+        gc.gridx = 0; gc.gridy = fila; gc.gridwidth = 2;
+        parametros.add(btnGenerar, gc);
+
+        lblTotalGeneradas = new JLabel(&quot;Combinaciones generadas: 0 | Candidatas tras filtro: 0&quot;);
+        gc.gridy = fila + 1;
+        parametros.add(lblTotalGeneradas, gc);
+
+        modeloResultados = new DefaultTableModel(new Object[]{
+                &quot;ID&quot;, &quot;Formula&quot;, &quot;R&quot;, &quot;G&quot;, &quot;B&quot;, &quot;Costo (S/)&quot;, &quot;Distancia color&quot;, &quot;Score&quot;}, 0) {
+            @Override
+            public boolean isCellEditable(int r, int c) { return false; }
+        };
+        tablaResultados = new JTable(modeloResultados);
+
+        btnGenerar.addActionListener(e -&gt; generarYFiltrar());
+
+        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, parametros, new JScrollPane(tablaResultados));
+        split.setDividerLocation(280);
+        panel.add(split, BorderLayout.CENTER);
+
+        return panel;
+    }
+
+    private void agregarCampo(JPanel panel, GridBagConstraints gc, int fila, String etiqueta, JComponent campo) {
+        gc.gridx = 0; gc.gridy = fila; gc.gridwidth = 1;
+        panel.add(new JLabel(etiqueta), gc);
+        gc.gridx = 1;
+        panel.add(campo, gc);
+    }
+
+    private void generarYFiltrar() {
+        sincronizarPigmentosDesdeTabla();
+        if (pigmentos.isEmpty()) {
+            JOptionPane.showMessageDialog(this, &quot;Primero registre pigmentos en la pestana 1.&quot;);
+            return;
+        }
+
+        int tamanioMezcla = (Integer) spTamanioMezcla.getValue();
+        double paso = (Double) spPasoProporcion.getValue();
+        int rObj = (Integer) spRObjetivo.getValue();
+        int gObj = (Integer) spGObjetivo.getValue();
+        int bObj = (Integer) spBObjetivo.getValue();
+        double costoMax = (Double) spCostoMaximo.getValue();
+        double distMax = (Double) spDistanciaMaxima.getValue();
+        int maxResultados = (Integer) spMaxResultados.getValue();
+
+        GeneradorCombinaciones generador = new GeneradorCombinaciones();
+        combinacionesGeneradas = generador.generar(pigmentos, tamanioMezcla, paso);
+
+        FiltroCombinaciones filtro = new FiltroCombinaciones();
+        combinacionesFiltradas = filtro.filtrarYPuntuar(
+                combinacionesGeneradas, rObj, gObj, bObj, costoMax, distMax, 0.7, 0.3, maxResultados);
+
+        modeloResultados.setRowCount(0);
+        for (Combinacion c : combinacionesFiltradas) {
+            modeloResultados.addRow(new Object[]{
+                    c.getId(), c.descripcionFormula(), c.getrResultante(), c.getgResultante(), c.getbResultante(),
+                    String.format(&quot;%.2f&quot;, c.getCostoTotal()),
+                    String.format(&quot;%.2f&quot;, c.getDistanciaColor()),
+                    String.format(&quot;%.4f&quot;, c.getScore())
+            });
+        }
+
+        lblTotalGeneradas.setText(&quot;Combinaciones generadas: &quot; + combinacionesGeneradas.size()
+                + &quot; | Candidatas tras filtro: &quot; + combinacionesFiltradas.size());
+    }
+
+    // =========================================================
+    // TAB 3: EXPORTACION A QCaaS
+    // =========================================================
+    private JPanel construirPanelExportacion() {
+        JPanel panel = new JPanel(new BorderLayout(8, 8));
+        panel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+
+        txtPreview = new JTextArea();
+        txtPreview.setEditable(false);
+        txtPreview.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+        panel.add(new JScrollPane(txtPreview), BorderLayout.CENTER);
+
+        JPanel botones = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        JButton btnPreview = new JButton(&quot;Generar vista previa del JSON (QUBO)&quot;);
+        JButton btnExportar = new JButton(&quot;Exportar archivo para QCaaS&quot;);
+
+        btnPreview.addActionListener(e -&gt; mostrarPreview());
+        btnExportar.addActionListener(e -&gt; exportarArchivo());
+
+        botones.add(btnPreview);
+        botones.add(btnExportar);
+        panel.add(botones, BorderLayout.SOUTH);
+
+        return panel;
+    }
+
+    private void mostrarPreview() {
+        if (combinacionesFiltradas.isEmpty()) {
+            JOptionPane.showMessageDialog(this, &quot;Primero genere y filtre combinaciones en la pestana 2.&quot;);
+            return;
+        }
+        try {
+            File temporal = File.createTempFile(&quot;qubo_preview&quot;, &quot;.json&quot;);
+            temporal.deleteOnExit();
+            new ExportadorQUBO().exportar(combinacionesFiltradas, temporal.getAbsolutePath(),
+                    (Integer) spRObjetivo.getValue(), (Integer) spGObjetivo.getValue(), (Integer) spBObjetivo.getValue());
+            txtPreview.setText(new String(java.nio.file.Files.readAllBytes(temporal.toPath())));
+            txtPreview.setCaretPosition(0);
+        } catch (IOException ex) {
+            JOptionPane.showMessageDialog(this, &quot;Error al generar la vista previa: &quot; + ex.getMessage());
+        }
+    }
+
+    private void exportarArchivo() {
+        if (combinacionesFiltradas.isEmpty()) {
+            JOptionPane.showMessageDialog(this, &quot;Primero genere y filtre combinaciones en la pestana 2.&quot;);
+            return;
+        }
+        JFileChooser chooser = new JFileChooser();
+        chooser.setSelectedFile(new File(&quot;qubo_multicolores.json&quot;));
+        int seleccion = chooser.showSaveDialog(this);
+        if (seleccion == JFileChooser.APPROVE_OPTION) {
+            try {
+                String ruta = chooser.getSelectedFile().getAbsolutePath();
+                if (!ruta.toLowerCase().endsWith(&quot;.json&quot;)) ruta += &quot;.json&quot;;
+                new ExportadorQUBO().exportar(combinacionesFiltradas, ruta,
+                        (Integer) spRObjetivo.getValue(), (Integer) spGObjetivo.getValue(), (Integer) spBObjetivo.getValue());
+                JOptionPane.showMessageDialog(this, &quot;Archivo exportado correctamente:\n&quot; + ruta);
+            } catch (IOException ex) {
+                JOptionPane.showMessageDialog(this, &quot;Error al exportar: &quot; + ex.getMessage());
+            }
+        }
+    }
+}
+</code></pre>
+</section>
+</main>
+</body>
+</html>
